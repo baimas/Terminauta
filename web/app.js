@@ -1,7 +1,7 @@
 // Interface do jogo: lista de missões, chamado, terminal, editor e correção.
 import { CHAPTERS, MISSIONS, EXAMS, TRILHAS, trilha, byId, chapterOf, objective } from './missions/index.js';
 import { notaDoExame, CORTE, NOTA_MAXIMA } from './missions/exames.js';
-import { DOCS, GUIAS, linkGuia, indiceDocs, VERSAO_DOCS } from './missions/docs-oficiais.js';
+import { DOCS, PAGINAS, linkPagina, indiceDocs, VERSAO_DOCS } from './missions/docs-oficiais.js';
 import { startMission, grade, score, level, HINT_COST } from './engine/game.js';
 import { createWorld } from './engine/world.js';
 import { progress } from './engine/progress.js';
@@ -37,7 +37,7 @@ const TEXTOS = {
     novos: 'Novos', aprendendo: 'Aprendendo', revisar: 'Para revisar', dominados: 'Dominados', todos: 'Todos', virar: 'Mostrar resposta', atalhoVirar: 'Espaço', cliqueVirar: 'Clique no cartão para virar', cliqueVoltar: 'Clique para ver a pergunta de novo', ouvir: 'Ouvir', autoLeitura: 'Leitura automática', atalhoOuvir: 'L ouve',
     notas: ['De novo', 'Difícil', 'Bom', 'Fácil'], restam: (n) => `${n} na fila`, praticar: 'Praticar no Lab',
     fim: 'Tudo revisado por agora!', fimProximo: (q) => `A próxima revisão é ${q}.`, fimNada: 'Não há mais cards novos neste filtro.', adiantar: 'Estudar adiantado', limiteNovos: (n) => `Limite de ${n} cards novos por dia, como no Anki.`, pergunta: 'Pergunta', resposta: 'Resposta',
-    docsTitulo: `Procurar na documentação oficial (${'4.22'})`, docsGuia: 'Guia', docsTermos: 'Procure (Ctrl+F) por', docsComo: 'Abra o guia em página única e use a busca do navegador, como na prova. A dica não custa XP.', docsProva: 'Na prova você tem a documentação do produto, sem dicas. Treine a busca no índice:',
+    docsTitulo: `Procurar na documentação oficial (${'4.22'})`, docsGuia: 'Página', docsTermos: 'Procure (Ctrl+F) por', docsComo: 'Abra a página e use a busca do navegador, como na prova. A dica não custa XP.', docsProva: 'Na prova você tem a documentação do produto, sem dicas. Treine a busca no índice:',
     modoProva: 'Modo prova', provaDesc: (h) => `${h} horas · todos os domínios · sem dicas`, trocaTrilha: 'Prova que você está estudando', cursoBase: (c) => `Missões baseadas no curso ${c} 4.22 e nos objetivos oficiais da prova.`, iniciarProva: 'Começar prova', entregar: 'Entregar prova', abandonar: 'Abandonar',
     confirmaEntregar: 'Entregar a prova agora? Depois disso a nota é calculada e não dá mais para mexer.', confirmaAbandonar: 'Abandonar a prova? Nada será corrigido.',
     regrasProva: ['Todas as tarefas rodam no mesmo cluster. Faça na ordem que quiser.', 'Não há dicas, solução nem `lab grade`: a correção só acontece na entrega.', 'Quando o tempo acabar, a prova é entregue sozinha.', `Nota de 0 a ${NOTA_MAXIMA}; aprovação a partir de ${CORTE}.`, 'As configurações precisam estar valendo no fim: o que só existe em arquivo não conta.'],
@@ -68,7 +68,7 @@ const TEXTOS = {
     novos: 'New', aprendendo: 'Learning', revisar: 'Due', dominados: 'Mature', todos: 'All', virar: 'Show answer', atalhoVirar: 'Space', cliqueVirar: 'Click the card to flip it', cliqueVoltar: 'Click to see the question again', ouvir: 'Listen', autoLeitura: 'Read aloud automatically', atalhoOuvir: 'L listens',
     notas: ['Again', 'Hard', 'Good', 'Easy'], restam: (n) => `${n} in the queue`, praticar: 'Practice in the Lab',
     fim: 'All caught up for now!', fimProximo: (q) => `The next review is ${q}.`, fimNada: 'No more new cards in this filter.', adiantar: 'Study ahead', limiteNovos: (n) => `Limit of ${n} new cards per day, as in Anki.`, pergunta: 'Question', resposta: 'Answer',
-    docsTitulo: `Search the official documentation (${'4.22'})`, docsGuia: 'Guide', docsTermos: 'Search (Ctrl+F) for', docsComo: 'Open the single-page guide and use the browser search, as in the exam. This hint costs no XP.', docsProva: 'In the exam you have the product documentation, without hints. Practice searching from the index:',
+    docsTitulo: `Search the official documentation (${'4.22'})`, docsGuia: 'Page', docsTermos: 'Search (Ctrl+F) for', docsComo: 'Open the page and use the browser search, as in the exam. This hint costs no XP.', docsProva: 'In the exam you have the product documentation, without hints. Practice searching from the index:',
     modoProva: 'Exam mode', provaDesc: (h) => `${h} hours · every domain · no hints`, trocaTrilha: 'Exam you are studying for', cursoBase: (c) => `Missions based on the ${c} 4.22 course and the official exam objectives.`, iniciarProva: 'Start exam', entregar: 'Submit exam', abandonar: 'Abandon',
     confirmaEntregar: 'Submit the exam now? The score is calculated and nothing else can be changed.', confirmaAbandonar: 'Abandon the exam? Nothing will be graded.',
     regrasProva: ['Every task runs on the same cluster. Work in any order you like.', 'There are no hints, solution, or `lab grade`: grading only happens when you submit.', 'When time runs out, the exam is submitted automatically.', `Score from 0 to ${NOTA_MAXIMA}; passing from ${CORTE}.`, 'Configuration must be in effect at the end: what only exists in a file does not count.'],
@@ -333,7 +333,7 @@ function desenhaChamado() {
   html += `<h3>${t.tarefas}</h3>${listaTarefas(m.id, m.tasks[L()])}`;
   const doc = DOCS[m.id];
   if (doc) {
-    html += `<details class="docs"><summary>${icone('documento', 16)}${esc(t.docsTitulo)}</summary><p>${esc(t.docsGuia)}: <a href="${linkGuia(doc.guia)}" target="_blank" rel="noopener">${esc(GUIAS[doc.guia])}</a></p><p>${esc(t.docsTermos)}: ${doc.termos.map((x) => `<code>${esc(x)}</code>`).join(' · ')}</p><p class="nota">${esc(t.docsComo)}</p></details>`;
+    html += `<details class="docs"><summary>${icone('documento', 16)}${esc(t.docsTitulo)}</summary><p>${esc(t.docsGuia)}: <a href="${linkPagina(doc.pagina)}" target="_blank" rel="noopener">${esc(PAGINAS[doc.pagina])}</a></p><p>${esc(t.docsTermos)}: ${doc.termos.map((x) => `<code>${esc(x)}</code>`).join(' · ')}</p><p class="nota">${esc(t.docsComo)}</p></details>`;
   }
 
   if (emCurso) {

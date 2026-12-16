@@ -55,8 +55,8 @@ Open http://localhost:8280 in your browser.
 4. Each hint costs part of the XP. The commented solution becomes available after the first
    grading, and each step can be run straight in the terminal.
 5. Open **Search the official documentation** to practice searching, as in the exam: each
-   mission points to the OpenShift 4.22 guide (with a link to the single-page version) and the
-   terms to look for with Ctrl+F. This hint costs no XP. Every term was checked in the guides.
+   mission points to the OpenShift 4.22 documentation page on the subject (with a link) and the
+   terms to look for on it with Ctrl+F. This hint costs no XP. Every term was checked on the pages.
 
 When you feel ready, take a **practice exam** at the top of the list: 3 hours, a score from
 0 to 300, and a passing mark of 210.

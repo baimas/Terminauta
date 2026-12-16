@@ -4,7 +4,7 @@ import test from 'node:test';
 import assert from 'node:assert/strict';
 import { MISSIONS, EXAMS, chapterOf, missoesDa, trilha } from '../web/missions/index.js';
 import { OFICIAIS, EXTRAS, OFICIAIS_180, EXTRAS_180, OBJETIVOS_EN } from '../web/missions/objetivos.js';
-import { DOCS, GUIAS } from '../web/missions/docs-oficiais.js';
+import { DOCS, PAGINAS } from '../web/missions/docs-oficiais.js';
 
 const usadosDa = (id) => {
   const mapa = new Map();
@@ -65,7 +65,7 @@ test('toda missão tem a dica de documentação oficial', () => {
   for (const m of MISSIONS) {
     const d = DOCS[m.id];
     if (!d) problemas.push(`${m.id}: sem dica`);
-    else if (!GUIAS[d.guia] || !d.termos?.length) problemas.push(`${m.id}: guia ou termos inválidos`);
+    else if (!PAGINAS[d.pagina] || !d.termos?.length) problemas.push(`${m.id}: página ou termos inválidos`);
   }
   for (const id of Object.keys(DOCS)) if (!MISSIONS.some((m) => m.id === id)) problemas.push(`${id}: dica de missão que não existe`);
   assert.deepEqual(problemas, []);

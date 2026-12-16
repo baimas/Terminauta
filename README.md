@@ -55,8 +55,8 @@ Abra http://localhost:8280 no navegador.
 4. Cada dica custa parte do XP. A solução comentada fica disponível depois da primeira
    correção, e cada passo pode ser executado direto no terminal.
 5. Abra **Procurar na documentação oficial** para treinar a busca, como na prova: cada missão
-   indica o guia do OpenShift 4.22 (com link para a versão em página única) e os termos para
-   procurar com Ctrl+F. Essa dica não custa XP. Todos os termos foram conferidos nos guias.
+   indica a página da documentação do OpenShift 4.22 sobre o assunto (com link) e os termos para
+   procurar nela com Ctrl+F. Essa dica não custa XP. Todos os termos foram conferidos nas páginas.
 
 Quando estiver confiante, faça um **simulado** no topo da lista: 3 horas, nota de 0 a 300
 e corte em 210.
