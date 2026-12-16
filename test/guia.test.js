@@ -72,3 +72,37 @@ test('o repositório e o registro do guia (ocp4) resolvem para o laboratório', 
   w.cluster.tick(30);
   assert.equal((await w.sh('oc get pods')).out.includes('Running'), true);
 });
+
+test('cada questão do guia começa no cluster deixado pelas anteriores', async () => {
+  const { startMission } = await import('../web/engine/game.js');
+  const q2 = GUIA[1];
+  const w2 = await startMission(q2);
+  // A Questão 1 já configurou o HTPasswd: os usuários existem na Questão 2.
+  assert.ok(w2.get('Secret', 'ex280-secure', 'openshift-config'), 'secret da Questão 1');
+  assert.ok(w2.credencial('john', 'john123'), 'login do john');
+  const w10 = await startMission(GUIA[9]);
+  for (const ns of ['apollo', 'test', 'demo', 'darpa', 'monday']) assert.ok(w10.get('Namespace', ns), ns);
+  assert.ok(!w10.get('Secret', 'kubeadmin', 'kube-system'), 'kubeadmin removido na Questão 2');
+});
+
+test('a questão seguinte pode continuar no mundo do próprio aluno', async () => {
+  const { startMission } = await import('../web/engine/game.js');
+  const w1 = await startMission(GUIA[0]);
+  for (const p of GUIA[0].solution) await w1.sh(p.cmd);
+  await w1.sh('touch ~/marca-do-aluno');
+  const w2 = await startMission(GUIA[1], { base: w1.serialize() });
+  assert.ok(w2.file('marca-do-aluno') !== null, 'arquivo criado pelo aluno na Questão 1');
+});
+
+test('laço for no shell: listas, chaves, $(...), aninhado, pipe e redirecionamento', async () => {
+  const w = createWorld();
+  assert.equal((await w.sh('for i in a b c; do echo $i; done')).out, 'a\nb\nc\n');
+  assert.equal((await w.sh('for i in {1..3}; do echo $i; done | sort -r')).out, '3\n2\n1\n');
+  assert.equal((await w.sh('for i in $(seq 2 3); do for j in x y; do echo $i$j; done; done')).out, '2x\n2y\n3x\n3y\n');
+  assert.equal((await w.sh('for i in a b\ndo\n  echo "-$i"\ndone > f.txt; cat f.txt')).out, '-a\n-b\n');
+  assert.equal((await w.sh('echo ok && for p in apollo demo; do oc new-project $p > /dev/null; done && oc get ns apollo demo -o name')).out, 'ok\nnamespace/apollo\nnamespace/demo\n');
+  assert.equal((await w.sh('echo for do done')).out, 'for do done\n');
+  assert.ok(w.shell.needsMore('for i in 1 2; do'));
+  assert.ok(!w.shell.needsMore('for i in 1 2; do echo $i; done'));
+  assert.equal((await w.sh('for 1x in a; do echo; done')).code, 2);
+});

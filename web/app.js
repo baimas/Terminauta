@@ -23,6 +23,8 @@ const TEXTOS = {
     terminalParado: 'Escolha uma missão na lista e clique em "Iniciar missão" para ligar o terminal.\r\n',
     pronto: (id) => `Ambiente da missão ${id} preparado. Digite "help" para ver os comandos simulados.\n\n`,
     retomado: (id) => `Missão ${id} retomada de onde você parou.\n\n`,
+    seuCluster: (id) => `A história continua: o cluster é o mesmo em que você resolveu a ${id}.\n`,
+    gabarito: (n) => `A história continua: o cluster chega com as questões 1 a ${n} resolvidas pelo gabarito.\n`,
     bemVindo: (p) => `Bem-vindo ao Terminauta ${p}`,
     intro: [
       'Você é o novo administrador OpenShift da Nimbus Tecnologia. Cada chamado é um lab no formato da prova: uma especificação do que precisa estar pronto, sem o passo a passo.',
@@ -52,6 +54,8 @@ const TEXTOS = {
     terminalParado: 'Pick a mission from the list and click "Start mission" to power on the terminal.\r\n',
     pronto: (id) => `Environment for mission ${id} is ready. Type "help" to list the simulated commands.\n\n`,
     retomado: (id) => `Mission ${id} resumed where you left off.\n\n`,
+    seuCluster: (id) => `The story goes on: this is the same cluster where you solved ${id}.\n`,
+    gabarito: (n) => `The story goes on: the cluster comes with questions 1 to ${n} solved by the answer key.\n`,
     bemVindo: (p) => `Welcome to Terminauta ${p}`,
     intro: [
       'You are the new OpenShift administrator at Nimbus Tecnologia. Each ticket is a lab in the exam format: a specification of what must be in place, with no step-by-step.',
@@ -164,13 +168,27 @@ function salvaSessao() {
 
 async function iniciar(missao) {
   if (ativa && ativa.missao.id !== missao.id && !ativa.entregue && !confirm(T().trocar)) return;
-  const world = await startMission(missao, opcoesDoMundo());
-  ativa = { missao, world, dicas: 0, tentativas: 0, viuSolucao: false, segundos: 0, resultado: null };
+  const base = await baseDaHistoria(missao);
+  const world = await startMission(missao, { ...opcoesDoMundo(), base: base?.mundo });
+  ativa = { missao, world, dicas: 0, tentativas: 0, viuSolucao: false, segundos: 0, resultado: null, base };
   ligaLab(ativa);
-  term.attach(world, T().pronto(missao.id));
+  const historia = !missao.anteriores?.length ? '' : base ? T().seuCluster(base.de) : T().gabarito(missao.anteriores.length);
+  term.attach(world, historia + T().pronto(missao.id));
   salvaSessao();
   desenha();
   term.focus();
+}
+
+// Guia de laboratório: se a questão em andamento é a anterior desta e passa na
+// correção, a nova questão continua no cluster do próprio aluno. Reiniciar a
+// questão volta para o mesmo ponto de partida.
+async function baseDaHistoria(missao) {
+  const anterior = missao.anteriores?.at(-1);
+  if (!anterior || !ativa) return null;
+  if (ativa.missao.id === missao.id) return ativa.base || null;
+  if (ativa.missao.id !== anterior.id) return null;
+  const r = await grade(ativa.missao, ativa.world);
+  return r.every((x) => x.ok) ? { de: anterior.id, mundo: ativa.world.serialize() } : null;
 }
 
 function retomar() {

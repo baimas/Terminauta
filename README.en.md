@@ -187,12 +187,16 @@ mission (`web/missions/g/guia.js`); the exam gathers all 20 on a single cluster,
 
 - The guide uses `ocp4.example.com` (Helm repository, registry, route hosts), and the simulator accepts
   those names. Where the guide gives scenario variations (other names and values), grading accepts them.
-- Question 9 depends on the secret from Question 8, and 12 on the service account from 11, as in the guide.
+- The guide is a single story: each question starts on the cluster left by the previous ones. If you just
+  solved the previous question (and it passes grading), the next one goes on in your own cluster; if not,
+  the cluster comes with the previous ones solved by the answer key. So Question 2 already has the users
+  from 1, 9 uses the secret from 8, and 12 the service account from 11, as in the guide.
 - Question 16 asks for the web console, which is not simulated: the same installation is done through the CLI.
 - The `oc` is the real 4.22: `--docker-image` (`oc new-app`) and `--cpu-percent` (`oc autoscale`) no longer
   exist. Use `--image` and `--cpu 60%`; each question hints at it.
 - Guide binaries in the simulated shell: `oc`, `helm`, `htpasswd`, `openssl`, `curl`, `tar`, and
-  `/usr/bin/script` (the support submission script of Question 18). The shell also expands `*` and `?`.
+  `/usr/bin/script` (the support submission script of Question 18). The shell also expands `*` and `?`
+  and understands the `for NAME in LIST; do ...; done` loop (with `{1..5}`, `$(seq 1 5)`, and `$(oc get ... -o name)`).
 
 ## Flashcards
 

@@ -187,12 +187,16 @@ missão (`web/missions/g/guia.js`); o simulado reúne as 20 num cluster só, 3 h
 
 - O guia usa `ocp4.example.com` (repositório Helm, registro, hosts de routes), e o simulador aceita
   esses nomes. Onde o guia dá variações do cenário (outros nomes e valores), a correção aceita as variações.
-- A Questão 9 depende do secret da Questão 8, e a 12 da service account da 11, como no guia.
+- O guia é uma história só: cada questão começa no cluster deixado pelas anteriores. Se você acabou de
+  resolver a questão anterior (e ela passa na correção), a próxima continua no seu próprio cluster; se
+  não, o cluster chega com as anteriores resolvidas pelo gabarito. Assim a Questão 2 já tem os usuários
+  da 1, a 9 usa o secret da 8 e a 12 a service account da 11, como no guia.
 - A Questão 16 pede o console web, que não é simulado: a mesma instalação é feita pela CLI.
 - O `oc` é o 4.22 real: `--docker-image` (`oc new-app`) e `--cpu-percent` (`oc autoscale`) não existem
   mais. Use `--image` e `--cpu 60%`; as dicas de cada questão avisam.
 - Binários do guia no shell simulado: `oc`, `helm`, `htpasswd`, `openssl`, `curl`, `tar` e
-  `/usr/bin/script` (o script de envio ao suporte da Questão 18). O shell também expande `*` e `?`.
+  `/usr/bin/script` (o script de envio ao suporte da Questão 18). O shell também expande `*` e `?`
+  e entende o laço `for NOME in LISTA; do ...; done` (com `{1..5}`, `$(seq 1 5)` e `$(oc get ... -o name)`).
 
 ## Flashcards
 

@@ -176,6 +176,17 @@ export const builtins = {
 
   pwd: ({ sh }) => ok(sh.cwd + '\n'),
 
+  // seq [INÍCIO [PASSO]] FIM
+  seq({ args }) {
+    const n = args.filter((a) => /^-?\d+$/.test(a)).map(Number);
+    if (!n.length) return falha('seq: missing operand');
+    const [a, passo, b] = n.length === 1 ? [1, 1, n[0]] : n.length === 2 ? [n[0], 1, n[1]] : n;
+    if (!passo) return falha('seq: invalid Zero increment value');
+    const out = [];
+    for (let x = a; passo > 0 ? x <= b : x >= b; x += passo) out.push(x);
+    return ok(out.length ? out.join('\n') + '\n' : '');
+  },
+
   cd({ args, sh, env }) {
     const alvo = env.fs.resolve(sh.cwd, args[0] || '~');
     if (!env.fs.isDir(alvo)) return falha(`bash: cd: ${args[0]}: ${env.fs.isFile(alvo) ? 'Not a directory' : 'No such file or directory'}`);
@@ -546,8 +557,8 @@ export const builtins = {
 
   help({ env }) {
     return ok(env.t(
-      'Comandos simulados: oc (kubectl), helm, htpasswd, openssl, curl, tar, script, nc, mysql (mariadb), psql, ssh utility, watch, cat, ls, cd, pwd, mkdir, rm, cp, mv, touch, echo, grep, head, tail, wc, sort, uniq, cut, tr, awk, sed, base64, export, env, history, clear, sleep, vi/vim/nano, lab.\nUse `oc --help` e `oc <comando> -h` para a ajuda do oc, `oc explain` para os campos dos recursos, `oc rsh POD` para entrar em um pod e `lab grade` para corrigir a missão.\n',
-      'Simulated commands: oc (kubectl), helm, htpasswd, openssl, curl, tar, script, nc, mysql (mariadb), psql, ssh utility, watch, cat, ls, cd, pwd, mkdir, rm, cp, mv, touch, echo, grep, head, tail, wc, sort, uniq, cut, tr, awk, sed, base64, export, env, history, clear, sleep, vi/vim/nano, lab.\nUse `oc --help` and `oc <command> -h` for oc help, `oc explain` for resource fields, `oc rsh POD` to open a shell in a pod, and `lab grade` to grade the mission.\n',
+      'Comandos simulados: oc (kubectl), helm, htpasswd, openssl, curl, tar, script, nc, mysql (mariadb), psql, ssh utility, watch, cat, ls, cd, pwd, mkdir, rm, cp, mv, touch, echo, grep, head, tail, wc, sort, uniq, cut, tr, awk, sed, base64, export, env, history, clear, sleep, seq, vi/vim/nano, lab, e o laço `for NOME in LISTA; do ...; done`.\nUse `oc --help` e `oc <comando> -h` para a ajuda do oc, `oc explain` para os campos dos recursos, `oc rsh POD` para entrar em um pod e `lab grade` para corrigir a missão.\n',
+      'Simulated commands: oc (kubectl), helm, htpasswd, openssl, curl, tar, script, nc, mysql (mariadb), psql, ssh utility, watch, cat, ls, cd, pwd, mkdir, rm, cp, mv, touch, echo, grep, head, tail, wc, sort, uniq, cut, tr, awk, sed, base64, export, env, history, clear, sleep, seq, vi/vim/nano, lab, and the `for NAME in LIST; do ...; done` loop.\nUse `oc --help` and `oc <command> -h` for oc help, `oc explain` for resource fields, `oc rsh POD` to open a shell in a pod, and `lab grade` to grade the mission.\n',
     ));
   },
 };

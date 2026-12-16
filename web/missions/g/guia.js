@@ -15,9 +15,10 @@ import { deployment } from '../../engine/world.js';
 import { copia, mesmos } from '../c6/comum.js';
 
 const HTTPD = 'registry.access.redhat.com/ubi9/httpd-24';
-// Dentro do exame (side.exame existe) as questões convivem no mesmo cluster, e a
-// preparação do que vem de outra questão só vale quando ela roda sozinha.
-const sozinha = (w) => !w.cluster.side.exame;
+// No simulado (side.exame) e na sequência do guia (side.historia), as questões
+// convivem no mesmo cluster, e a preparação do que vem de outra questão só vale
+// quando ela roda sozinha.
+const sozinha = (w) => !w.cluster.side.exame && !w.cluster.side.historia;
 const standalone = (w, fn) => (sozinha(w) ? fn() : undefined);
 
 const pode = (w, u, ...r) => w.pode(u, ...r);
@@ -612,7 +613,7 @@ const q09 = {
     { pt: '`oc set env deployment/monday --from=secret/monday` injeta todas as chaves do secret. O secret `monday` vem da Questão 8.', en: '`oc set env deployment/monday --from=secret/monday` injects every key in the secret. The `monday` secret comes from Question 8.' },
   ],
   async setup(w) {
-    w.cluster.create({ kind: 'Namespace', metadata: { name: 'monday' } });
+    if (!w.get('Namespace', 'monday')) w.cluster.create({ kind: 'Namespace', metadata: { name: 'monday' } });
     await w.sh(`oc new-app --name monday --image ${IMG_MYSQL} -n monday`);
     if (sozinha(w)) await w.sh('oc create secret generic monday --from-literal MYSQL_ROOT_PASSWORD=redhat -n monday');
   },
@@ -1396,7 +1397,7 @@ const q19 = {
   ],
   setup(w) {
     const c = w.cluster;
-    for (const ns of ['database', 'checker']) c.create({ kind: 'Namespace', metadata: { name: ns } });
+    for (const ns of ['database', 'checker']) if (!c.get('Namespace', ns)) c.create({ kind: 'Namespace', metadata: { name: ns } });
     c.create(deployment('mysql-db', 'database', 'rhel9/mysql-80', { labels: { tier: 'database' }, env: { MYSQL_ROOT_PASSWORD: 'redhat' } }));
     c.create({ kind: 'Service', metadata: { name: 'mysql-db', namespace: 'database', labels: { app: 'mysql-db' } }, spec: { selector: { app: 'mysql-db' }, ports: [{ port: 3306, targetPort: 3306 }] } });
     c.create({ kind: 'NetworkPolicy', metadata: { name: 'deny-all', namespace: 'database' }, spec: { podSelector: {}, policyTypes: ['Ingress'] } });
@@ -1491,7 +1492,7 @@ const q20 = {
     { pt: 'Também serve `oc edit deployment`, com `livenessProbe` no contêiner. Depois `oc rollout status deployment/NOME` e `oc describe deployment/NOME`.', en: '`oc edit deployment` works too, with `livenessProbe` in the container. Then `oc rollout status deployment/NAME` and `oc describe deployment/NAME`.' },
   ],
   setup(w) {
-    w.cluster.create({ kind: 'Namespace', metadata: { name: 'tuesday' } });
+    if (!w.get('Namespace', 'tuesday')) w.cluster.create({ kind: 'Namespace', metadata: { name: 'tuesday' } });
     w.cluster.create(deployment('secure-app', 'tuesday', 'redhattraining/hello-secure:1.0'));
     w.cluster.get('Deployment', 'secure-app', 'tuesday').spec.template.spec.containers[0].ports = [{ containerPort: 8443, protocol: 'TCP' }];
   },
@@ -1527,4 +1528,8 @@ const q20 = {
 };
 
 const QUESTOES = [q01, q02, q03, q04, q05, q06, q07, q08, q09, q10, q11, q12, q13, q14, q15, q16, q17, q18, q19, q20];
+// O guia é uma história só: cada questão começa no cluster deixado pelas anteriores.
+QUESTOES.forEach((q, i) => {
+  q.anteriores = QUESTOES.slice(0, i);
+});
 export default QUESTOES;

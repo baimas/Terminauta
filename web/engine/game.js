@@ -3,8 +3,34 @@ import { createWorld } from './world.js';
 
 export const HINT_COST = 0.15; // fração do XP perdida por dica revelada
 
+// Missões em sequência (o guia de laboratório) continuam a história: o cluster
+// chega com o que as questões anteriores fizeram. `base` é o mundo salvo da
+// questão anterior feita pelo próprio aluno; sem ele, as anteriores são
+// refeitas pelo gabarito num mundo de preparo, em que o tempo corre na hora.
+export async function preparaHistoria(anteriores, lang) {
+  const w = createWorld({ lang });
+  const c = w.cluster;
+  c.side.historia = true;
+  for (const m of anteriores) {
+    c.side.missao = undefined;
+    if (m.setup) await m.setup(w);
+    w.cluster.tick(45);
+    for (const passo of m.solution) await w.sh(passo.cmd);
+    w.cluster.tick(10);
+  }
+  c.side.missao = undefined;
+  return w.serialize();
+}
+
 export async function startMission(missao, opcoes = {}) {
-  const w = createWorld(opcoes);
+  const { base, ...resto } = opcoes;
+  let salvo = base;
+  if (!salvo && missao.anteriores?.length) salvo = await preparaHistoria(missao.anteriores, resto.lang);
+  const w = createWorld({ ...resto, salvo });
+  if (salvo) {
+    w.cluster.side.historia = true;
+    w.cluster.side.missao = undefined;
+  }
   if (missao.setup) await missao.setup(w);
   // Deixa o ambiente assentar: pods quebrados já aparecem quebrados.
   w.cluster.tick(45);

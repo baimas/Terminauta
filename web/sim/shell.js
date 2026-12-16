@@ -66,6 +66,127 @@ function extraiHeredocs(src) {
   return { src: saida.join('\n'), docs };
 }
 
+// Laço `for NOME in LISTA; do CORPO; done`. Separa o texto em partes: comandos
+// comuns e laços, ligados por `;`, `&&` ou `||`. Devolve null se não há laço,
+// { incompleto: true } se falta o `do`/`done`, ou { erro } na sintaxe errada.
+function pedacos(src) {
+  const toks = [];
+  let i = 0;
+  while (i < src.length) {
+    const c = src[i];
+    if (c === '\n' || c === ';') {
+      toks.push({ sep: c, ini: i, fim: i + 1 });
+      i++;
+    } else if (src.startsWith('&&', i) || src.startsWith('||', i)) {
+      toks.push({ sep: src.slice(i, i + 2), ini: i, fim: i + 2 });
+      i += 2;
+    } else if (c === '|') {
+      toks.push({ sep: '|', ini: i, fim: i + 1 });
+      i++;
+    } else if (/\s/.test(c)) i++;
+    else if (c === '#') {
+      while (i < src.length && src[i] !== '\n') i++;
+    } else {
+      const ini = i;
+      let nivel = 0;
+      while (i < src.length) {
+        const d = src[i];
+        if (d === "'") {
+          const j = src.indexOf("'", i + 1);
+          i = j < 0 ? src.length : j + 1;
+        } else if (d === '"') {
+          i++;
+          while (i < src.length && src[i] !== '"') i += src[i] === '\\' ? 2 : 1;
+          i++;
+        } else if (d === '\\') i += 2;
+        else if (d === '$' && src[i + 1] === '(') {
+          nivel++;
+          i += 2;
+        } else if (d === '(' && nivel) {
+          nivel++;
+          i++;
+        } else if (d === ')' && nivel) {
+          nivel--;
+          i++;
+        } else if (!nivel && (/\s/.test(d) || d === ';' || d === '|' || src.startsWith('&&', i))) break;
+        else i++;
+      }
+      if (i === ini) i++;
+      toks.push({ w: src.slice(ini, i), ini, fim: i });
+    }
+  }
+  const inicio = (k) => k === 0 || Boolean(toks[k - 1].sep) || ['do', 'then', 'else'].includes(toks[k - 1].w);
+  if (!toks.some((t, k) => t.w === 'for' && inicio(k))) return null;
+
+  const partes = [];
+  let conector = ';';
+  let k = 0;
+  while (k < toks.length) {
+    if (toks[k].sep && toks[k].sep !== '|') {
+      conector = toks[k].sep === '\n' ? ';' : toks[k].sep;
+      k++;
+      continue;
+    }
+    if (toks[k].w !== 'for') {
+      // Comando comum: vai até o próximo `;`, `&&`, `||` ou quebra de linha.
+      const ini = toks[k].ini;
+      while (k < toks.length && !(toks[k].sep && toks[k].sep !== '|')) k++;
+      partes.push({ conector, texto: src.slice(ini, toks[k - 1].fim) });
+      continue;
+    }
+    const nome = toks[k + 1]?.w;
+    if (nome === undefined) return { incompleto: true };
+    if (!/^[A-Za-z_]\w*$/.test(nome)) return { erro: `syntax error near unexpected token \`${toks[k + 1].sep || nome}'` };
+    k += 2;
+    let lista = '';
+    if (toks[k]?.w === 'in') {
+      const ini = k + 1;
+      k++;
+      while (k < toks.length && toks[k].w !== undefined) k++;
+      if (k > ini) lista = src.slice(toks[ini].ini, toks[k - 1].fim);
+    }
+    while (k < toks.length && (toks[k].sep === ';' || toks[k].sep === '\n')) k++;
+    if (k >= toks.length) return { incompleto: true };
+    if (toks[k].w !== 'do') return { erro: `syntax error near unexpected token \`${toks[k].w ?? toks[k].sep}'` };
+    const corpoIni = toks[k].fim;
+    let nivel = 1;
+    k++;
+    for (; k < toks.length; k++) {
+      if (!inicio(k)) continue;
+      if (toks[k].w === 'do') nivel++;
+      if (toks[k].w === 'done' && --nivel === 0) break;
+    }
+    if (k >= toks.length) return { incompleto: true };
+    const corpo = src.slice(corpoIni, toks[k].ini);
+    k++;
+    // O que vem depois do `done` (`| sort`, `> arquivo`) recebe a saída do laço.
+    const caudaIni = k;
+    while (k < toks.length && !(toks[k].sep && toks[k].sep !== '|')) k++;
+    const cauda = k > caudaIni ? src.slice(toks[caudaIni].ini, toks[k - 1].fim) : '';
+    partes.push({ conector, laco: { nome, lista, corpo, cauda } });
+  }
+  return { partes };
+}
+
+// {1..5}, {a..e} e {a,b,c} na lista do `for`.
+function chaves(palavra) {
+  const m = palavra.match(/^(.*?)\{([^{}]*)\}(.*)$/);
+  if (!m) return [palavra];
+  const [, antes, meio, depois] = m;
+  let itens;
+  const faixa = meio.match(/^(-?\d+|[A-Za-z])\.\.(-?\d+|[A-Za-z])$/);
+  if (faixa) {
+    const num = /\d/.test(faixa[1]);
+    const a = num ? Number(faixa[1]) : faixa[1].charCodeAt(0);
+    const b = num ? Number(faixa[2]) : faixa[2].charCodeAt(0);
+    const passo = a <= b ? 1 : -1;
+    itens = [];
+    for (let x = a; passo > 0 ? x <= b : x >= b; x += passo) itens.push(num ? String(x) : String.fromCharCode(x));
+  } else if (meio.includes(',')) itens = meio.split(',');
+  else return [palavra];
+  return itens.flatMap((x) => chaves(antes + x + depois));
+}
+
 export class Shell {
   constructor(env) {
     this.env = env;
@@ -157,7 +278,9 @@ export class Shell {
 
   // Indica se a entrada ainda precisa de mais linhas (aspas ou heredoc abertos).
   needsMore(src) {
-    if (extraiHeredocs(src).incompleto) return true;
+    const h = extraiHeredocs(src);
+    if (h.incompleto) return true;
+    if (pedacos(h.src)?.incompleto) return true;
     let aspas = null;
     for (let i = 0; i < src.length; i++) {
       const ch = src[i];
@@ -287,13 +410,17 @@ export class Shell {
     return nomes.length ? nomes.map((n) => dir + n) : null;
   }
 
-  async run(fonte, { sub = false } = {}) {
+  async run(fonte, { sub = false, docs } = {}) {
     if (!sub) {
       const caiu = this.verificaPod();
       if (caiu) return caiu;
     }
-    const h = extraiHeredocs(fonte);
+    const h = docs ? { src: fonte, docs } : extraiHeredocs(fonte);
     if (h.incompleto) return { out: 'bash: unexpected end of file\n', code: 2 };
+    const p = pedacos(h.src);
+    if (p?.incompleto) return { out: 'bash: syntax error: unexpected end of file\n', code: 2 };
+    if (p?.erro) return { out: `bash: ${p.erro}\n`, code: 2 };
+    if (p) return this.partes(p.partes, h.docs, sub);
     let toks;
     try {
       toks = await this.tokens(h.src);
@@ -361,6 +488,36 @@ export class Shell {
       if (!sub) this.vars['?'] = String(code);
     }
     return { out, code };
+  }
+
+  async partes(lista, docs, sub) {
+    let out = '';
+    let code = 0;
+    for (const p of lista) {
+      if (p.conector === '&&' && code !== 0) continue;
+      if (p.conector === '||' && code === 0) continue;
+      const r = p.laco ? await this.laco(p.laco, docs, sub) : await this.run(p.texto, { sub, docs });
+      out += r.out;
+      code = r.code;
+    }
+    return { out, code };
+  }
+
+  async laco({ nome, lista, corpo, cauda }, docs, sub) {
+    const palavras = (await this.tokens(lista)).filter((t) => t.t === 'w').flatMap((t) => chaves(t.v));
+    // Com cauda (`done | sort`), a saída do laço é juntada e passada adiante.
+    const junta = sub || Boolean(cauda);
+    let out = '';
+    let code = 0;
+    for (const v of palavras) {
+      this.vars[nome] = v;
+      const r = await this.run(corpo, { sub: junta, docs });
+      out += r.out;
+      code = r.code;
+    }
+    if (!cauda) return { out, code };
+    const comSaida = [...docs, { texto: out, literal: true }];
+    return this.run(`cat ${MARCA}${comSaida.length - 1}${MARCA} ${cauda}`, { sub, docs: comSaida });
   }
 
   grava(arq, texto, anexa) {
